@@ -14,12 +14,12 @@
       --muted: #8f9bb3;
       --accent: #f59e0b;
       --accent-hover: #fbbf24;
-      --playhead: rgba(245, 158, 11, 0.22);
+      --playhead: rgba(245, 158, 11, 0.24);
+      --selected-bg: rgba(59, 130, 246, 0.22);
+      --selected-border: #3b82f6;
       --danger: #ef4444;
       --success: #10b981;
       --lyric: #93c5fd;
-      --warn-bg: rgba(245, 158, 11, 0.22);
-      --warn-border: #f59e0b;
     }
 
     * { box-sizing: border-box; }
@@ -95,7 +95,7 @@
 
     .toolbar-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
       gap: 10px;
       margin-bottom: 14px;
     }
@@ -132,18 +132,6 @@
       color: var(--muted);
       line-height: 1.35;
     }
-
-    .alert-banner {
-      display: none;
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid var(--accent);
-      color: #fde68a;
-      border-radius: 8px;
-      padding: 10px 14px;
-      margin-bottom: 12px;
-      font-size: 0.85rem;
-    }
-    .alert-banner.visible { display: block; }
 
     button {
       background: var(--surface-2);
@@ -261,6 +249,34 @@
     .tab-sections.layout-wrapped .row-label { position: static; background: var(--bg); }
     .string-label { font-weight: 700; font-size: 0.92rem; color: var(--accent); height: 34px; }
 
+    /* Playhead & Beat Selector Row */
+    .beat-btn {
+      height: 24px;
+      padding: 0;
+      border: none;
+      border-right: 1px solid rgba(44, 51, 68, 0.45);
+      border-bottom: 2px solid var(--border);
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .beat-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+    .beat-btn.measure-end { border-right: 2px solid #596580; }
+    .beat-btn.selected {
+      background: var(--selected-bg);
+      color: #bfdbfe;
+      border-bottom-color: var(--selected-border);
+    }
+    .beat-btn.playhead {
+      background: var(--accent);
+      color: #111;
+      border-bottom-color: var(--accent-hover);
+    }
+
     .cell-wrap { position: relative; height: 34px; }
     .cell-wrap::before {
       content: "";
@@ -272,7 +288,8 @@
       pointer-events: none;
     }
     .cell-wrap.measure-end { border-right: 2px solid #596580; }
-    .cell-wrap.playing { background: var(--playhead); }
+    .cell-wrap.selected { background: var(--selected-bg); }
+    .cell-wrap.playing { background: var(--playhead); box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent); }
 
     .cell {
       width: 44px; height: 34px;
@@ -306,9 +323,10 @@
     }
     .chord-input { color: var(--accent); font-weight: 700; }
     .lyric-input { color: var(--lyric); }
+    .chord-input.selected, .lyric-input.selected { background: var(--selected-bg); }
     .chord-input.playing, .lyric-input.playing { background: var(--playhead); }
 
-    .chart-panel, .ocr-panel {
+    .chart-panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -349,26 +367,6 @@
     .chart-chords { color: var(--accent); font-weight: 700; white-space: pre; }
     .chart-lyrics { color: var(--text); white-space: pre; }
     .chart-section-hdr { color: var(--lyric); font-weight: 700; margin: 14px 0 6px; font-family: inherit; }
-
-    .ocr-review-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-      min-height: 64px;
-      line-height: 2.1;
-      margin-top: 10px;
-    }
-
-    .ocr-token {
-      display: inline-block;
-      padding: 1px 4px;
-      margin: 0 2px 4px 0;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .ocr-token.uncertain { background: var(--warn-bg); border: 1px solid var(--warn-border); color: #fde68a; font-weight: 600; }
-    .ocr-token.corrected { background: rgba(16, 185, 129, 0.18); border: 1px solid var(--success); color: #a7f3d0; }
 
     .rec-readout { font-size: 0.82rem; color: #fca5a5; font-weight: 600; }
 
@@ -499,8 +497,6 @@
   </header>
 
   <main class="container">
-    <div id="micAlert" class="alert-banner"></div>
-
     <div id="customTuningBar" class="custom-tuning-bar">
       <strong>Custom tuning (high to low):</strong>
       <input type="text" id="customNotesInput" placeholder="e.g. D, A, D, G, B, E" style="width: 240px;" />
@@ -514,47 +510,40 @@
     <div class="section-divider">Controls</div>
     <div class="toolbar-grid">
       <div class="tool-group">
-        <div class="tool-group-title">Playback</div>
+        <div class="tool-group-title">Playback &amp; Playhead</div>
         <div class="tool-group-row">
           <button id="playBtn" class="primary">Play</button>
           <button id="stopBtn">Stop</button>
+          <button id="rewindBtn" title="Move playhead to Beat 1">|&lt; Start</button>
           <div class="control-group">
             <label for="bpmInput">BPM</label>
             <input type="number" id="bpmInput" min="40" max="240" value="110" />
           </div>
         </div>
+        <div id="playheadReadout" class="tool-note">Playhead: Beat 1 (Bar 1)</div>
       </div>
 
       <div class="tool-group">
-        <div class="tool-group-title">Mic Record</div>
+        <div class="tool-group-title">Beat Copy / Paste</div>
         <div class="tool-group-row">
-          <button id="recordBtn">Record</button>
-          <select id="micSelect" title="Recording source" style="max-width: 210px;">
-            <option value="">Default mic</option>
-          </select>
-          <select id="recOverwriteMode" title="How new notes are placed">
-            <option value="overwrite">Replace notes</option>
-            <option value="empty">Fill blanks only</option>
-          </select>
-          <span id="recReadout" class="rec-readout"></span>
+          <button id="copyBeatsBtn">Copy</button>
+          <button id="pasteBeatsBtn">Paste</button>
+          <button id="clearBeatsBtn">Clear Sel</button>
+          <button id="layoutToggleBtn">View: Row</button>
         </div>
         <div class="tool-note">
-          Requires http://localhost or https:// (not file://).
+          Click a beat # to move playhead. <strong>Shift+Click</strong> to select a range.
         </div>
       </div>
 
       <div class="tool-group">
-        <div class="tool-group-title">Measures &amp; View</div>
+        <div class="tool-group-title">Measures</div>
         <div class="tool-group-row">
           <button id="addMeasureBtn">+ Measure</button>
           <button id="removeMeasureBtn">- Measure</button>
-          <div class="control-group">
-            <label for="measureSelect">Bar</label>
-            <select id="measureSelect"></select>
-          </div>
-          <button id="copyMeasureBtn">Copy</button>
-          <button id="pasteMeasureBtn">Paste</button>
-          <button id="layoutToggleBtn">View: Row</button>
+        </div>
+        <div class="tool-note">
+          Pasting past the end adds a new measure automatically.
         </div>
       </div>
 
@@ -574,10 +563,17 @@
       </div>
 
       <div class="tool-group">
-        <div class="tool-group-title">Link</div>
+        <div class="tool-group-title">Link &amp; Mic</div>
         <div class="tool-group-row">
-          <input type="url" id="urlInput" placeholder="Paste a .json or .txt link" style="flex:1; min-width:170px;" />
-          <button id="loadUrlBtn" class="primary">Load Link</button>
+          <button id="recordBtn">Record</button>
+          <select id="micSelect" title="Recording source" style="max-width: 150px;">
+            <option value="">Default mic</option>
+          </select>
+          <span id="recReadout" class="rec-readout"></span>
+        </div>
+        <div class="tool-group-row">
+          <input type="url" id="urlInput" placeholder="Paste .json or .txt link" style="flex:1; min-width:140px;" />
+          <button id="loadUrlBtn">Load</button>
         </div>
       </div>
 
@@ -585,7 +581,7 @@
         <div class="tool-group-title">Print &amp; Reset</div>
         <div class="tool-group-row">
           <button id="printBtn">Print &amp; Preview</button>
-          <button id="clearBtn" class="danger">Clear</button>
+          <button id="clearBtn" class="danger">Clear All</button>
         </div>
       </div>
     </div>
@@ -623,24 +619,9 @@
       </div>
     </div>
 
-    <div class="section-divider">Photo Lyrics</div>
-    <div class="ocr-panel">
-      <div class="chart-toolbar">
-        <label style="margin:0;">Photo Lyrics</label>
-        <input type="file" id="photoInput" accept="image/*" />
-        <button id="scanPhotoBtn" class="primary">Scan Photo</button>
-        <input type="number" id="confidenceThreshold" min="30" max="95" value="70" style="width:72px;" />
-        <span style="font-size:0.8rem;color:var(--muted);">%</span>
-        <button id="insertOcrBtn">Add to Chart</button>
-      </div>
-      <div id="ocrFileLabel" class="tool-note">Auto-scan needs internet access to load OCR; if blocked, paste lyrics below.</div>
-      <div id="ocrReviewBox" class="ocr-review-box">No photo scanned yet.</div>
-      <textarea id="ocrFallbackText" class="chart-source" style="min-height:100px; margin-top:10px;" placeholder="Paste or type lyrics from your photo here, then click Add to Chart."></textarea>
-    </div>
-
     <div class="hint-bar">
       <div>
-        Frets <kbd>0</kbd>–<kbd>24</kbd> · Arrows to move · <kbd>Space</kbd> to play/stop
+        Frets <kbd>0</kbd>–<kbd>24</kbd> · Arrows to move · <kbd>Space</kbd> play/pause · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> copy/paste beats
       </div>
       <div id="statusMsg" class="status"></div>
     </div>
@@ -677,7 +658,7 @@
       };
       const NOTE_TO_SEMI = { C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11 };
       const SEMI_TO_NOTE = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-      const STORAGE_KEY = "fretflow_tab_state_v15";
+      const STORAGE_KEY = "fretflow_tab_state_v16";
       const BEATS_PER_MEASURE = 8;
 
       let state = {
@@ -689,36 +670,121 @@
         grid: Array.from({ length: 6 }, () => Array(16).fill(""))
       };
 
-      let ocrTokens = [], pendingPhotoFile = null, clipboardMeasure = null, audioCtx = null, playTimer = null, currentCol = -1, storageAvailable = true;
+      // Playhead & text-editor selection state
+      let playheadCol = 0;
+      let selStart = 0;
+      let selEnd = 0;
+      let clipboardBeats = null;
+
+      let audioCtx = null, playTimer = null, storageAvailable = true;
       let recStream = null, recSource = null, recAnalyser = null, recTimer = null, recBuffer = [], recStartCol = 0, isRecording = false;
 
       const $ = (id) => document.getElementById(id);
-      const tabSectionsEl = $("tabSections"), statusEl = $("statusMsg"), micAlertEl = $("micAlert");
+      const tabSectionsEl = $("tabSections"), statusEl = $("statusMsg");
       const songTitleEl = $("songTitle"), songArtistEl = $("songArtist"), keySelectEl = $("keySelect"), capoSelectEl = $("capoSelect");
       const tempoMarkingEl = $("tempoMarking"), tuningSelectEl = $("tuningSelect"), customTuningBarEl = $("customTuningBar");
       const customNotesInputEl = $("customNotesInput"), customInstrumentTypeEl = $("customInstrumentType"), bpmInputEl = $("bpmInput");
-      const playBtnEl = $("playBtn"), recordBtnEl = $("recordBtn"), recReadoutEl = $("recReadout"), measureSelectEl = $("measureSelect");
+      const playBtnEl = $("playBtn"), recordBtnEl = $("recordBtn"), recReadoutEl = $("recReadout");
       const layoutToggleBtnEl = $("layoutToggleBtn"), commentsInputEl = $("commentsInput"), lyricsNotesInputEl = $("lyricsNotesInput");
-      const chartSourceEl = $("chartSource"), chartPreviewEl = $("chartPreview"), ocrReviewBoxEl = $("ocrReviewBox");
+      const chartSourceEl = $("chartSource"), chartPreviewEl = $("chartPreview"), playheadReadoutEl = $("playheadReadout");
 
       function showStatus(msg) {
         statusEl.textContent = msg;
         clearTimeout(showStatus._t);
-        showStatus._t = setTimeout(() => { if (statusEl.textContent === msg) statusEl.textContent = ""; }, 4500);
+        showStatus._t = setTimeout(() => { if (statusEl.textContent === msg) statusEl.textContent = ""; }, 4000);
       }
 
-      function setMicAlert(msg) {
-        if (!msg) { micAlertEl.textContent = ""; micAlertEl.classList.remove("visible"); return; }
-        micAlertEl.textContent = msg;
-        micAlertEl.classList.add("visible");
+      function getSelectionRange() {
+        return { start: Math.min(selStart, selEnd), end: Math.max(selStart, selEnd) };
       }
 
-      function checkMicEnvironmentOnLoad() {
-        if (location.protocol === "file:") {
-          setMicAlert("Opened as file:// — browsers block mic prompts on local files. Run: python3 -m http.server 8000 and open http://localhost:8000");
-        } else if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-          setMicAlert("Microphone requires HTTPS or localhost.");
+      function updatePlayheadReadout() {
+        const bar = Math.floor(playheadCol / BEATS_PER_MEASURE) + 1;
+        const beatInBar = (playheadCol % BEATS_PER_MEASURE) + 1;
+        const { start, end } = getSelectionRange();
+        const selText = start === end
+          ? `Selected: Beat ${start + 1}`
+          : `Selected: Beats ${start + 1}–${end + 1} (${end - start + 1})`;
+        playheadReadoutEl.textContent = `Playhead: Bar ${bar}, Beat ${beatInBar} · ${selText}`;
+      }
+
+      function applyColumnHighlights() {
+        const { start, end } = getSelectionRange();
+        tabSectionsEl.querySelectorAll("[data-col]").forEach((el) => {
+          const c = parseInt(el.dataset.col, 10);
+          const isSelected = c >= start && c <= end;
+          const isPlayhead = c === playheadCol;
+          if (el.classList.contains("beat-btn")) {
+            el.classList.toggle("selected", isSelected);
+            el.classList.toggle("playhead", isPlayhead);
+          } else if (el.classList.contains("cell-wrap") || el.classList.contains("chord-input") || el.classList.contains("lyric-input")) {
+            el.classList.toggle("selected", isSelected);
+            el.classList.toggle("playing", isPlayhead);
+          }
+        });
+        updatePlayheadReadout();
+      }
+
+      function setPlayhead(col, extendSelection = false) {
+        const clamped = Math.max(0, Math.min(state.cols - 1, col));
+        playheadCol = clamped;
+        if (extendSelection) {
+          selEnd = clamped;
+        } else {
+          selStart = clamped;
+          selEnd = clamped;
         }
+        applyColumnHighlights();
+      }
+
+      function copySelectedBeats() {
+        const { start, end } = getSelectionRange();
+        const count = end - start + 1;
+        clipboardBeats = {
+          chords: state.chords.slice(start, end + 1),
+          lyrics: state.lyrics.slice(start, end + 1),
+          grid: state.grid.map((row) => row.slice(start, end + 1))
+        };
+        showStatus(`Copied ${count} beat${count > 1 ? "s" : ""}`);
+      }
+
+      function pasteBeatsAtPlayhead() {
+        if (!clipboardBeats || !clipboardBeats.chords.length) {
+          showStatus("Copy a beat or range first");
+          return;
+        }
+        const count = clipboardBeats.chords.length;
+        const targetStart = playheadCol;
+        const neededCols = targetStart + count;
+        while (state.cols < neededCols) state.cols += BEATS_PER_MEASURE;
+        ensureGridShape();
+
+        for (let i = 0; i < count; i++) {
+          const c = targetStart + i;
+          state.chords[c] = clipboardBeats.chords[i] || "";
+          state.lyrics[c] = clipboardBeats.lyrics[i] || "";
+          for (let s = 0; s < state.grid.length; s++) {
+            state.grid[s][c] = (clipboardBeats.grid[s] && clipboardBeats.grid[s][i]) || "";
+          }
+        }
+        selStart = targetStart;
+        selEnd = targetStart + count - 1;
+        playheadCol = targetStart;
+        renderGrid();
+        saveToLocal(true);
+        showStatus(`Pasted ${count} beat${count > 1 ? "s" : ""} at Beat ${targetStart + 1}`);
+      }
+
+      function clearSelectedBeats() {
+        const { start, end } = getSelectionRange();
+        for (let c = start; c <= end; c++) {
+          state.chords[c] = "";
+          state.lyrics[c] = "";
+          for (let s = 0; s < state.grid.length; s++) state.grid[s][c] = "";
+        }
+        renderGrid();
+        saveToLocal(true);
+        showStatus(`Cleared beat${end > start ? "s" : ""} ${start + 1}${end > start ? "–" + (end + 1) : ""}`);
       }
 
       function parseNoteToMidi(noteStr, octave) {
@@ -747,13 +813,9 @@
         state.chords = Array.from({ length: state.cols }, (_, i) => state.chords[i] || "");
         state.lyrics = Array.from({ length: state.cols }, (_, i) => state.lyrics[i] || "");
         state.grid = Array.from({ length: n }, (_, s) => Array.from({ length: state.cols }, (_, c) => (state.grid[s] && state.grid[s][c]) || ""));
-      }
-
-      function updateMeasureSelector() {
-        const count = Math.floor(state.cols / BEATS_PER_MEASURE), prev = parseInt(measureSelectEl.value, 10) || 0;
-        measureSelectEl.innerHTML = "";
-        for (let i = 0; i < count; i++) { const opt = document.createElement("option"); opt.value = i; opt.textContent = `Bar ${i + 1}`; measureSelectEl.appendChild(opt); }
-        measureSelectEl.value = Math.min(prev, Math.max(0, count - 1));
+        playheadCol = Math.max(0, Math.min(state.cols - 1, playheadCol));
+        selStart = Math.max(0, Math.min(state.cols - 1, selStart));
+        selEnd = Math.max(0, Math.min(state.cols - 1, selEnd));
       }
 
       function ensureAudio() {
@@ -831,10 +893,8 @@
       }
 
       async function startRecording() {
-        setMicAlert("");
-        if (location.protocol === "file:" || !window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-          setMicAlert("Microphone blocked: open via http://localhost or https:// (not file://).");
-          showStatus("Mic needs localhost/HTTPS");
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+          showStatus("Mic requires HTTPS or localhost");
           return;
         }
         stopPlayback();
@@ -852,11 +912,11 @@
           recAnalyser.fftSize = 2048;
           recSource.connect(recAnalyser);
           recBuffer = [];
-          recStartCol = (parseInt(measureSelectEl.value, 10) || 0) * BEATS_PER_MEASURE;
+          recStartCol = playheadCol;
           isRecording = true;
           recordBtnEl.textContent = "Stop";
           recordBtnEl.classList.add("recording");
-          recReadoutEl.textContent = "Listening...";
+          recReadoutEl.textContent = "REC...";
           const stepMs = (60 / state.bpm / 2) * 1000;
           const timeBuf = new Float32Array(recAnalyser.fftSize);
           let step = 0;
@@ -869,13 +929,7 @@
             step++;
           }, stepMs);
         } catch (err) {
-          const reason = err?.name === "NotAllowedError"
-            ? "Microphone permission was denied or blocked in this frame. Check site permissions or open in a full browser tab."
-            : err?.name === "NotFoundError"
-              ? "No microphone input device was found."
-              : "Could not access the microphone.";
-          setMicAlert(reason);
-          showStatus("Mic unavailable");
+          showStatus(err?.name === "NotAllowedError" ? "Mic permission denied" : "Mic unavailable");
         }
       }
 
@@ -885,24 +939,22 @@
         recSource = null; recAnalyser = null; isRecording = false;
         recordBtnEl.textContent = "Record"; recordBtnEl.classList.remove("recording"); recReadoutEl.textContent = "";
         if (!recBuffer.length) { showStatus("Nothing recorded"); return; }
-        const mode = $("recOverwriteMode").value, prevCols = state.cols, neededCols = recStartCol + recBuffer.length;
+        const neededCols = recStartCol + recBuffer.length;
         while (state.cols < neededCols) state.cols += BEATS_PER_MEASURE;
         ensureGridShape();
         let draftedCount = 0;
         for (const item of recBuffer) {
           if (!item.hit) continue;
-          const col = recStartCol + item.colOffset, { stringIdx, fret } = item.hit;
-          if (mode === "empty" && state.grid[stringIdx][col] !== "") continue;
-          state.grid[stringIdx][col] = String(fret); draftedCount++;
+          const col = recStartCol + item.colOffset;
+          state.grid[item.hit.stringIdx][col] = String(item.hit.fret);
+          draftedCount++;
         }
         renderGrid(); saveToLocal(true);
-        const addedBars = Math.max(0, (state.cols - prevCols) / BEATS_PER_MEASURE);
-        const extra = addedBars ? ` (added ${addedBars} bar${addedBars > 1 ? "s" : ""})` : "";
-        showStatus(draftedCount ? `Added ${draftedCount} notes${extra}` : "No notes heard");
+        showStatus(draftedCount ? `Added ${draftedCount} notes from Beat ${recStartCol + 1}` : "No notes heard");
       }
 
       function renderGrid() {
-        ensureGridShape(); updateMeasureSelector();
+        ensureGridShape();
         customTuningBarEl.classList.toggle("visible", state.tuning === "custom");
         const isWrapped = state.layout === "vertical";
         layoutToggleBtnEl.textContent = isWrapped ? "View: Bars" : "View: Row";
@@ -913,18 +965,50 @@
         for (let start = 0; start < state.cols; start += chunkSize) {
           const end = Math.min(start + chunkSize, state.cols);
           const section = document.createElement("div"); section.className = "tab-section";
-          if (isWrapped) { const mh = document.createElement("div"); mh.className = "measure-header"; mh.textContent = `Bar ${Math.floor(start / BEATS_PER_MEASURE) + 1}`; section.appendChild(mh); }
-          const grid = document.createElement("div"); grid.className = "tab-grid"; grid.style.setProperty("--cols", end - start);
+          if (isWrapped) {
+            const mh = document.createElement("div");
+            mh.className = "measure-header";
+            mh.textContent = `Bar ${Math.floor(start / BEATS_PER_MEASURE) + 1}`;
+            section.appendChild(mh);
+          }
+          const grid = document.createElement("div");
+          grid.className = "tab-grid";
+          grid.style.setProperty("--cols", end - start);
+
+          // Beat / Playhead Selector Row
+          const bLbl = document.createElement("div");
+          bLbl.className = "row-label";
+          bLbl.textContent = "BEAT";
+          bLbl.style.height = "24px";
+          grid.appendChild(bLbl);
+          for (let c = start; c < end; c++) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "beat-btn" + (((c + 1) % BEATS_PER_MEASURE === 0 && c !== end - 1) ? " measure-end" : "");
+            btn.textContent = String(c + 1);
+            btn.dataset.col = c;
+            btn.title = "Click to move playhead · Shift+Click to select range";
+            btn.addEventListener("click", (e) => setPlayhead(c, e.shiftKey));
+            grid.appendChild(btn);
+          }
 
           const addRow = (lbl, cls, arr, type, maxLen, isStringIdx) => {
-            const l = document.createElement("div"); l.className = "row-label " + (type === "string" ? "string-label" : ""); l.textContent = lbl; grid.appendChild(l);
+            const l = document.createElement("div");
+            l.className = "row-label " + (type === "string" ? "string-label" : "");
+            l.textContent = lbl;
+            grid.appendChild(l);
             for (let c = start; c < end; c++) {
               if (type === "string") {
-                const wrap = document.createElement("div"); wrap.className = "cell-wrap";
-                if ((c + 1) % BEATS_PER_MEASURE === 0 && c !== end - 1) wrap.classList.add("measure-end");
-                if (c === currentCol) wrap.classList.add("playing"); wrap.dataset.col = c;
-                const inp = document.createElement("input"); inp.type = "text"; inp.className = "cell"; inp.maxLength = 2;
-                inp.value = state.grid[isStringIdx][c] || ""; inp.dataset.string = isStringIdx; inp.dataset.col = c;
+                const wrap = document.createElement("div");
+                wrap.className = "cell-wrap" + (((c + 1) % BEATS_PER_MEASURE === 0 && c !== end - 1) ? " measure-end" : "");
+                wrap.dataset.col = c;
+                const inp = document.createElement("input");
+                inp.type = "text"; inp.className = "cell"; inp.maxLength = 2;
+                inp.value = state.grid[isStringIdx][c] || "";
+                inp.dataset.string = isStringIdx; inp.dataset.col = c;
+                inp.addEventListener("focus", () => {
+                  if (!playTimer) setPlayhead(c, false);
+                });
                 inp.addEventListener("input", (e) => {
                   const val = e.target.value.replace(/[^0-9]/g, ""), num = parseInt(val, 10);
                   if (val !== "" && num > 24) { e.target.value = state.grid[isStringIdx][c]; return; }
@@ -934,8 +1018,12 @@
                 inp.addEventListener("keydown", (e) => handleGridKey(e, isStringIdx, c));
                 wrap.appendChild(inp); grid.appendChild(wrap);
               } else {
-                const inp = document.createElement("input"); inp.type = "text";
-                inp.className = cls + (c === currentCol ? " playing" : ""); inp.value = arr[c] || ""; inp.maxLength = maxLen; inp.dataset.col = c;
+                const inp = document.createElement("input");
+                inp.type = "text"; inp.className = cls; inp.value = arr[c] || "";
+                inp.maxLength = maxLen; inp.dataset.col = c;
+                inp.addEventListener("focus", () => {
+                  if (!playTimer) setPlayhead(c, false);
+                });
                 inp.addEventListener("input", (e) => { arr[c] = e.target.value; saveToLocal(true); });
                 grid.appendChild(inp);
               }
@@ -945,8 +1033,10 @@
           addRow("CRD", "chord-input", state.chords, "meta", 6);
           for (let s = 0; s < numStrings; s++) addRow(tuning.labels[s], "cell", null, "string", 2, s);
           addRow("LYR", "lyric-input", state.lyrics, "meta", 8);
-          section.appendChild(grid); tabSectionsEl.appendChild(section);
+          section.appendChild(grid);
+          tabSectionsEl.appendChild(section);
         }
+        applyColumnHighlights();
       }
 
       function parseChartLines(raw) {
@@ -980,21 +1070,48 @@
       }
       function transposeChart(delta) { state.chartText = (state.chartText || "").replace(/\[([^\]]+)\]/g, (_, inner) => `[${transposeChordToken(inner, delta)}]`); chartSourceEl.value = state.chartText; renderChartPreview(); saveToLocal(true); showStatus(`Key ${delta > 0 ? "+" + delta : delta}`); }
       function handleGridKey(e, s, c) { const maxS = getTuning().labels.length - 1; let nextS = s, nextC = c; if (e.key === "ArrowUp") { nextS = Math.max(0, s - 1); e.preventDefault(); } else if (e.key === "ArrowDown") { nextS = Math.min(maxS, s + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { nextC = Math.max(0, c - 1); e.preventDefault(); } else if (e.key === "ArrowRight") { nextC = Math.min(state.cols - 1, c + 1); e.preventDefault(); } else return; const t = tabSectionsEl.querySelector(`.cell[data-string="${nextS}"][data-col="${nextC}"]`); if (t) t.focus(); }
-      function highlightCol(col) { tabSectionsEl.querySelectorAll(".playing").forEach((el) => el.classList.remove("playing")); if (col >= 0) tabSectionsEl.querySelectorAll(`[data-col="${col}"]`).forEach((el) => { if (el.classList.contains("cell-wrap") || el.classList.contains("chord-input") || el.classList.contains("lyric-input")) el.classList.add("playing"); }); }
-      function startPlayback() { if (playTimer) return; ensureAudio(); currentCol = 0; playBtnEl.textContent = "Pause"; const stepMs = (60 / state.bpm / 2) * 1000, numStrings = getTuning().labels.length; const tick = () => { highlightCol(currentCol); for (let s = 0; s < numStrings; s++) { const v = state.grid[s][currentCol]; if (v !== "" && !Number.isNaN(Number(v))) pluckString(s, parseInt(v, 10)); } currentCol = (currentCol + 1) % state.cols; }; tick(); playTimer = setInterval(tick, stepMs); }
-      function stopPlayback() { if (playTimer) { clearInterval(playTimer); playTimer = null; } currentCol = -1; highlightCol(-1); playBtnEl.textContent = "Play"; }
+
+      function startPlayback() {
+        if (playTimer) return;
+        ensureAudio();
+        playBtnEl.textContent = "Pause";
+        const stepMs = (60 / state.bpm / 2) * 1000;
+        const numStrings = getTuning().labels.length;
+        const tick = () => {
+          applyColumnHighlights();
+          for (let s = 0; s < numStrings; s++) {
+            const v = state.grid[s][playheadCol];
+            if (v !== "" && !Number.isNaN(Number(v))) pluckString(s, parseInt(v, 10));
+          }
+          playheadCol = (playheadCol + 1) % state.cols;
+        };
+        tick();
+        playTimer = setInterval(tick, stepMs);
+      }
+
+      function stopPlayback() {
+        if (playTimer) { clearInterval(playTimer); playTimer = null; }
+        playBtnEl.textContent = "Play";
+        applyColumnHighlights();
+      }
+
       function syncMetaFromInputs() { state.title = songTitleEl.value; state.artist = songArtistEl.value; state.keySig = keySelectEl.value; state.capo = capoSelectEl.value; state.tempoMarking = tempoMarkingEl.value; state.tuning = (PRESET_TUNINGS[tuningSelectEl.value] || tuningSelectEl.value === "custom") ? tuningSelectEl.value : "guitar_std"; state.bpm = Math.min(240, Math.max(40, parseInt(bpmInputEl.value, 10) || 110)); state.comments = commentsInputEl.value; state.lyricsNotes = lyricsNotesInputEl.value; state.chartText = chartSourceEl.value; }
       function syncInputsFromState() { songTitleEl.value = state.title || ""; songArtistEl.value = state.artist || ""; keySelectEl.value = state.keySig || ""; capoSelectEl.value = state.capo || "0"; tempoMarkingEl.value = state.tempoMarking || ""; tuningSelectEl.value = (PRESET_TUNINGS[state.tuning] || state.tuning === "custom") ? state.tuning : "guitar_std"; customNotesInputEl.value = (state.customNotes || []).join(", "); customInstrumentTypeEl.value = state.customIsBass ? "bass" : "guitar"; bpmInputEl.value = state.bpm || 110; commentsInputEl.value = state.comments || ""; lyricsNotesInputEl.value = state.lyricsNotes || ""; chartSourceEl.value = state.chartText || ""; }
       function saveToLocal(silent = false) { syncMetaFromInputs(); if (!storageAvailable) return; try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); if (!silent) showStatus("Saved"); } catch (_) { storageAvailable = false; } }
-      function applyLoadedObject(parsed) { if (!parsed || !Array.isArray(parsed.grid)) return false; Object.assign(state, { title: parsed.title || "Untitled Riff", artist: parsed.artist || "", keySig: parsed.keySig || "", capo: String(parsed.capo ?? "0"), tempoMarking: parsed.tempoMarking || "", tuning: (PRESET_TUNINGS[parsed.tuning] || parsed.tuning === "custom") ? parsed.tuning : "guitar_std", customNotes: Array.isArray(parsed.customNotes) ? parsed.customNotes : ["e", "B", "G", "D", "A", "E"], customIsBass: Boolean(parsed.customIsBass), bpm: Math.min(240, Math.max(40, parseInt(parsed.bpm, 10) || 110)), layout: parsed.layout === "vertical" ? "vertical" : "horizontal", comments: parsed.comments || "", lyricsNotes: parsed.lyricsNotes || "", chartText: parsed.chartText || "", cols: Math.max(BEATS_PER_MEASURE, parseInt(parsed.cols, 10) || 16), chords: Array.isArray(parsed.chords) ? parsed.chords : [], lyrics: Array.isArray(parsed.lyrics) ? parsed.lyrics : [], grid: parsed.grid }); ensureGridShape(); syncInputsFromState(); renderGrid(); renderChartPreview(); return true; }
+      function applyLoadedObject(parsed) { if (!parsed || !Array.isArray(parsed.grid)) return false; Object.assign(state, { title: parsed.title || "Untitled Riff", artist: parsed.artist || "", keySig: parsed.keySig || "", capo: String(parsed.capo ?? "0"), tempoMarking: parsed.tempoMarking || "", tuning: (PRESET_TUNINGS[parsed.tuning] || parsed.tuning === "custom") ? parsed.tuning : "guitar_std", customNotes: Array.isArray(parsed.customNotes) ? parsed.customNotes : ["e", "B", "G", "D", "A", "E"], customIsBass: Boolean(parsed.customIsBass), bpm: Math.min(240, Math.max(40, parseInt(parsed.bpm, 10) || 110)), layout: parsed.layout === "vertical" ? "vertical" : "horizontal", comments: parsed.comments || "", lyricsNotes: parsed.lyricsNotes || "", chartText: parsed.chartText || "", cols: Math.max(BEATS_PER_MEASURE, parseInt(parsed.cols, 10) || 16), chords: Array.isArray(parsed.chords) ? parsed.chords : [], lyrics: Array.isArray(parsed.lyrics) ? parsed.lyrics : [], grid: parsed.grid }); playheadCol = 0; selStart = 0; selEnd = 0; ensureGridShape(); syncInputsFromState(); renderGrid(); renderChartPreview(); return true; }
       function loadFromLocal() { try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) applyLoadedObject(JSON.parse(raw)); } catch (_) { storageAvailable = false; } }
+
       function downloadFile(content, filename, type) {
         try {
-          const blob = new Blob([content], { type }), url = URL.createObjectURL(blob), a = document.createElement("a");
-          a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        } catch (_) { showStatus("Download blocked"); }
+          const blob = new Blob([content], { type: type || "text/plain;charset=utf-8" });
+          const url = URL.createObjectURL(blob), a = document.createElement("a");
+          a.href = url; a.download = filename; a.rel = "noopener";
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          return true;
+        } catch (_) { return false; }
       }
+
       function safeSlug() { return (state.title || "fretflow-tab").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "fretflow-tab"; }
       function buildAlignedChartText() { return parseChartLines(state.chartText).map((b) => (b.type === "section" ? `\n${b.text}\n` : `${b.chords}\n${b.lyrics}\n`)).join("\n").trim(); }
 
@@ -1035,32 +1152,14 @@
 
       function renderPrintTemplate() {
         const d = getPrintData();
-        $("printSheet").innerHTML =
-          `<h2>${escapeHtml(d.title)}</h2>` +
-          `<div class="sheet-meta">${escapeHtml(d.artist)}${d.artist ? " — " : ""}${escapeHtml(d.metaText)}</div>` +
-          `<div>${escapeHtml(d.body)}</div>`;
-      }
-
-      function openPrintModal() {
-        renderPrintTemplate();
-        $("printModal").classList.add("open");
+        $("printSheet").innerHTML = `<h2>${escapeHtml(d.title)}</h2><div class="sheet-meta">${escapeHtml(d.artist)}${d.artist ? " — " : ""}${escapeHtml(d.metaText)}</div><div>${escapeHtml(d.body)}</div>`;
       }
 
       function downloadPrintableHtml() {
         const d = getPrintData();
         const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${escapeHtml(d.title)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:32px;color:#111;max-width:900px;margin:0 auto;}h1{margin:0 0 6px;}.meta{color:#4b5563;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:18px;}pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap;line-height:1.45;}</style></head><body><h1>${escapeHtml(d.title)}</h1><div class="meta">${escapeHtml(d.artist)}${d.artist ? " — " : ""}${escapeHtml(d.metaText)}</div><pre>${escapeHtml(d.body)}</pre></body></html>`;
         downloadFile(html, `${safeSlug()}-sheet.html`, "text/html");
-        showStatus("Downloaded sheet (.html) — open and Save as PDF");
-      }
-
-      function triggerPrint() {
-        renderPrintTemplate();
-        try {
-          window.print();
-          showStatus("If no dialog opened, use Download Sheet (.html)");
-        } catch (_) {
-          downloadPrintableHtml();
-        }
+        showStatus("Downloaded sheet (.html)");
       }
 
       function exportChordPro() {
@@ -1106,83 +1205,41 @@
           else { state.title = firstLine; state.artist = ""; }
           idx = 1;
         }
-        const metaLine = (lines[idx] || "").trim();
-        if (/Tuning:|BPM/i.test(metaLine)) {
-          for (const p of metaLine.split("|").map((x) => x.trim())) {
-            if (/^Tuning:\s*/i.test(p)) {
-              const tVal = p.replace(/^Tuning:\s*/i, "").trim();
-              if (/Drop D/i.test(tVal) && /Bass/i.test(tVal)) state.tuning = "bass_dropd";
-              else if (/Bass/i.test(tVal)) state.tuning = "bass_std";
-              else if (/Drop D/i.test(tVal)) state.tuning = "guitar_dropd";
-              else if (/Standard/i.test(tVal) && /Guitar/i.test(tVal)) state.tuning = "guitar_std";
-              else if (/^Custom\s*\((.+)\)$/i.test(tVal)) {
-                const notes = tVal.match(/^Custom\s*\((.+)\)$/i)[1].trim().split(/\s+/).filter(Boolean);
-                state.tuning = "custom"; state.customNotes = notes; state.customIsBass = notes.length <= 4;
-              }
-            } else if (/^Key\s+(.+)$/i.test(p)) state.keySig = p.match(/^Key\s+(.+)$/i)[1].trim();
-            else if (/^Capo\s+(\d+)$/i.test(p)) state.capo = p.match(/^Capo\s+(\d+)$/i)[1];
-            else if (/BPM/i.test(p)) {
-              const bpmMatch = p.match(/(\d{2,3})\s*BPM/i);
-              if (bpmMatch) state.bpm = Math.min(240, Math.max(40, parseInt(bpmMatch[1], 10)));
-              state.tempoMarking = p.replace(/\(?\d{2,3}\s*BPM\)?/i, "").replace(/^Tempo:\s*/i, "").trim();
-            }
-          }
-          idx++;
-        }
-
         let mode = "body", pendingChordLine = null, curStrings = [], curLabels = [];
         const notesLines = [], cueLines = [], chartLines = [], tabBlocks = [];
-        const parseSpacedRow = (raw, maxLen) => {
-          const out = [];
-          for (let i = 0; i < raw.length; i += 4) out.push(raw.slice(i, i + 4).trim().slice(0, maxLen));
-          return out;
-        };
+        const parseSpacedRow = (raw, maxLen) => { const out = []; for (let i = 0; i < raw.length; i += 4) out.push(raw.slice(i, i + 4).trim().slice(0, maxLen)); return out; };
         const flushTabBlock = (lyricCells) => {
           if (!curStrings.length) { pendingChordLine = null; return; }
           const colCount = Math.max(...curStrings.map((r) => r.length));
-          const chords = pendingChordLine ? Array.from({ length: colCount }, (_, i) => pendingChordLine[i] || "") : Array(colCount).fill("");
-          const lyrics = lyricCells ? Array.from({ length: colCount }, (_, i) => lyricCells[i] || "") : Array(colCount).fill("");
-          tabBlocks.push({ labels: curLabels, chords, strings: curStrings, lyrics });
+          tabBlocks.push({
+            labels: curLabels,
+            chords: pendingChordLine ? Array.from({ length: colCount }, (_, i) => pendingChordLine[i] || "") : Array(colCount).fill(""),
+            strings: curStrings,
+            lyrics: lyricCells ? Array.from({ length: colCount }, (_, i) => lyricCells[i] || "") : Array(colCount).fill("")
+          });
           pendingChordLine = null; curStrings = []; curLabels = [];
         };
-
         for (let i = idx; i < lines.length; i++) {
           const line = lines[i], trimmed = line.trim();
           if (/^Notes:\s*$/i.test(trimmed)) { flushTabBlock(); mode = "notes"; continue; }
           if (/^Chord Chart:\s*$/i.test(trimmed)) { flushTabBlock(); mode = "chart"; continue; }
           if (/^Cue Sheet:\s*$/i.test(trimmed)) { flushTabBlock(); mode = "cue"; continue; }
-          if (mode === "notes") {
-            if (trimmed === "" && notesLines.length && lines[i + 1] && /^[A-Za-z0-9_ -]{1,20}\|/.test(lines[i + 1].trim())) { mode = "body"; continue; }
-            notesLines.push(line); continue;
-          }
+          if (mode === "notes") { if (trimmed === "" && notesLines.length && lines[i + 1] && /^[A-Za-z0-9_ -]{1,20}\|/.test(lines[i + 1].trim())) { mode = "body"; continue; } notesLines.push(line); continue; }
           if (mode === "cue") { cueLines.push(line); continue; }
           if (mode === "chart") { chartLines.push(line); continue; }
           if (/^\[(Measure|Bar)\s+\d+\]$/i.test(trimmed)) { flushTabBlock(); continue; }
           const strMatch = trimmed.match(/^([A-Za-z#b]{1,3})\|(.+)\|$/);
           if (strMatch) {
             const cells = [];
-            for (let p = 0; p < strMatch[2].length; p += 4) {
-              const tok = strMatch[2].slice(p, p + 4).replace(/-/g, "").trim();
-              cells.push(/^\d{1,2}$/.test(tok) ? tok : "");
-            }
+            for (let p = 0; p < strMatch[2].length; p += 4) { const tok = strMatch[2].slice(p, p + 4).replace(/-/g, "").trim(); cells.push(/^\d{1,2}$/.test(tok) ? tok : ""); }
             curLabels.push(strMatch[1]); curStrings.push(cells); continue;
           }
-          if (curStrings.length && trimmed !== "" && !trimmed.includes("|")) {
-            flushTabBlock(parseSpacedRow(line.replace(/^\s{2}/, ""), 8)); continue;
-          }
+          if (curStrings.length && trimmed !== "" && !trimmed.includes("|")) { flushTabBlock(parseSpacedRow(line.replace(/^\s{2}/, ""), 8)); continue; }
           if (trimmed === "") { flushTabBlock(); continue; }
-          if (lines[i + 1] && /^[A-Za-z#b]{1,3}\|/.test(lines[i + 1].trim())) {
-            flushTabBlock(); pendingChordLine = parseSpacedRow(line.replace(/^\s{2}/, ""), 6);
-          }
+          if (lines[i + 1] && /^[A-Za-z#b]{1,3}\|/.test(lines[i + 1].trim())) { flushTabBlock(); pendingChordLine = parseSpacedRow(line.replace(/^\s{2}/, ""), 6); }
         }
         flushTabBlock();
-
         if (tabBlocks.length) {
-          if (state.tuning !== "custom" && tabBlocks[0].labels.length) {
-            const lbls = tabBlocks[0].labels;
-            if (lbls.length === 4) state.tuning = lbls[3] === "D" ? "bass_dropd" : "bass_std";
-            else if (lbls.length === 6) state.tuning = lbls[5] === "D" ? "guitar_dropd" : "guitar_std";
-          }
           const totalCols = tabBlocks.reduce((sum, b) => sum + Math.max(...b.strings.map((r) => r.length)), 0);
           const numStrings = getTuning().labels.length;
           state.cols = Math.max(BEATS_PER_MEASURE, Math.ceil(totalCols / BEATS_PER_MEASURE) * BEATS_PER_MEASURE);
@@ -1196,52 +1253,21 @@
             offset += bCols;
           }
         }
-
-        if (chartLines.length) {
-          const rebuilt = [];
-          for (let i = 0; i < chartLines.length; i++) {
-            const cur = chartLines[i]; if (!cur.trim()) { rebuilt.push(""); continue; }
-            const next = chartLines[i + 1];
-            const looksLikeChordLine = next && next.trim() && !/^\s/.test(cur) && !/[a-z]{3,}/i.test(cur.replace(/\b([A-G][#b]?m?(?:7|maj7|sus2|sus4|dim|aug|add9|6)?(?:\/[A-G][#b]?)?)\b/g, ""));
-            if (looksLikeChordLine) {
-              const chordMatches = [...cur.matchAll(/\S+/g)].map((m) => ({ chord: m[0], pos: m.index }));
-              let merged = "", lastPos = 0;
-              for (const cm of chordMatches) { const p = Math.min(cm.pos, next.length); merged += next.slice(lastPos, p) + `[${cm.chord}]`; lastPos = p; }
-              rebuilt.push(merged + next.slice(lastPos)); i++;
-            } else rebuilt.push(cur);
-          }
-          state.chartText = rebuilt.join("\n").trim();
-        }
-
+        if (chartLines.length) state.chartText = chartLines.join("\n").trim();
         state.comments = notesLines.join("\n").trim(); state.lyricsNotes = cueLines.join("\n").trim();
-        ensureGridShape(); syncInputsFromState(); renderGrid(); renderChartPreview(); saveToLocal(true);
+        playheadCol = 0; selStart = 0; selEnd = 0; ensureGridShape(); syncInputsFromState(); renderGrid(); renderChartPreview(); saveToLocal(true);
       }
 
       function detectAndLoadText(text, pathHint = "") {
         const trimmed = String(text || "").trim();
         if (!trimmed) { showStatus("File is empty"); return; }
-
         if (trimmed.startsWith("{") || pathHint.endsWith(".json")) {
-          try {
-            const obj = JSON.parse(trimmed);
-            if (applyLoadedObject(obj)) {
-              saveToLocal(true);
-              showStatus(`Loaded JSON: ${state.title || "song"}`);
-              return;
-            }
-          } catch (_) {
-            if (pathHint.endsWith(".json")) { showStatus("Invalid JSON file"); return; }
-          }
+          try { if (applyLoadedObject(JSON.parse(trimmed))) { saveToLocal(true); showStatus(`Loaded JSON: ${state.title || "song"}`); return; } } catch (_) {}
         }
-
         if (/\{(title|t|artist|key|capo|tempo|soc|sov):/i.test(trimmed) || /\.(cho|crd|chordpro|pro)$/i.test(pathHint)) {
-          importChordProText(trimmed);
-          showStatus(`Loaded chords: ${state.title || "song"}`);
-          return;
+          importChordProText(trimmed); showStatus(`Loaded chords: ${state.title || "song"}`); return;
         }
-
-        importASCII(trimmed);
-        showStatus(`Loaded text: ${state.title || "song"}`);
+        importASCII(trimmed); showStatus(`Loaded text: ${state.title || "song"}`);
       }
 
       async function loadFromUrl() {
@@ -1249,151 +1275,73 @@
         if (!rawUrl) { showStatus("Paste a link first"); return; }
         let parsedUrl;
         try { parsedUrl = new URL(rawUrl); } catch (_) { showStatus("Not a valid link"); return; }
-        if (!["http:", "https:"].includes(parsedUrl.protocol)) { showStatus("Use an http or https link"); return; }
-
         showStatus("Loading link...");
         try {
           const res = await fetch(parsedUrl.href, { cache: "no-store" });
           if (!res.ok) { showStatus(`Link error (${res.status})`); return; }
-          const text = await res.text();
-          detectAndLoadText(text, parsedUrl.pathname.toLowerCase());
-        } catch (_) {
-          showStatus("Couldn't load link (CORS or offline)");
-        }
+          detectAndLoadText(await res.text(), parsedUrl.pathname.toLowerCase());
+        } catch (_) { showStatus("Couldn't load link (CORS or offline)"); }
       }
 
-      function renderOcrReview() {
-        const thresh = Math.min(95, Math.max(30, parseInt($("confidenceThreshold").value, 10) || 70));
-        ocrReviewBoxEl.innerHTML = "";
-        if (!ocrTokens.length) { ocrReviewBoxEl.textContent = "No photo scanned yet."; return; }
-        ocrTokens.forEach((tok) => {
-          if (tok.text === "\n") { ocrReviewBoxEl.appendChild(document.createElement("br")); return; }
-          const span = document.createElement("span"), isLow = tok.confidence < thresh && !tok.corrected;
-          span.className = "ocr-token" + (isLow ? " uncertain" : tok.corrected ? " corrected" : "");
-          span.textContent = tok.text; span.title = "Click to edit";
-          span.addEventListener("click", () => { const next = prompt("Fix word:", tok.text); if (next !== null) { tok.text = next; tok.corrected = true; renderOcrReview(); } });
-          ocrReviewBoxEl.appendChild(span);
-        });
-      }
-
-      async function loadTesseract() {
-        if (window.Tesseract) return window.Tesseract;
-        const urls = [
-          "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
-          "https://unpkg.com/tesseract.js@5/dist/tesseract.min.js"
-        ];
-        for (const src of urls) {
-          try {
-            await new Promise((resolve, reject) => {
-              const s = document.createElement("script");
-              s.src = src;
-              s.onload = () => (window.Tesseract ? resolve() : reject());
-              s.onerror = reject;
-              document.head.appendChild(s);
-            });
-            if (window.Tesseract) return window.Tesseract;
-          } catch (_) {}
-        }
-        throw new Error("OCR_LOAD_FAILED");
-      }
-
-      async function runPhotoOcr() {
-        if (!pendingPhotoFile) { showStatus("Choose a photo first"); return; }
-        ocrReviewBoxEl.textContent = "Loading OCR engine...";
-        try {
-          const T = await loadTesseract();
-          const res = await T.recognize(pendingPhotoFile, "eng", {
-            logger: (m) => {
-              if (m?.status) ocrReviewBoxEl.textContent = `${m.status} (${Math.round((m.progress || 0) * 100)}%)`;
-            }
-          });
-          const words = res?.data?.words || [];
-          if (words.length) {
-            ocrTokens = [];
-            let lastLine = -1;
-            for (const w of words) {
-              const li = typeof w.line?.baseline?.y0 === "number" ? Math.round(w.line.baseline.y0 / 18) : -1;
-              if (lastLine !== -1 && li !== -1 && li !== lastLine) ocrTokens.push({ text: "\n", confidence: 100, corrected: false });
-              lastLine = li;
-              ocrTokens.push({ text: w.text, confidence: w.confidence ?? 50, corrected: false });
-            }
-          } else {
-            ocrTokens = (res?.data?.text || "").split(/(\n|\s+)/).filter((t) => t.trim() || t === "\n").map((t) => ({ text: t, confidence: 60, corrected: false }));
-          }
-          renderOcrReview();
-          showStatus("Scan done");
-        } catch (_) {
-          ocrReviewBoxEl.textContent = "OCR could not load in this browser/network. Paste lyrics below and click Add to Chart.";
-          $("ocrFallbackText").focus();
-          showStatus("OCR blocked");
-        }
-      }
-
-      $("photoInput").addEventListener("change", (e) => {
-        pendingPhotoFile = e.target.files?.[0] || null;
-        $("ocrFileLabel").textContent = pendingPhotoFile
-          ? `Selected: ${pendingPhotoFile.name} — scanning...`
-          : "Auto-scan needs internet access to load OCR; if blocked, paste lyrics below.";
-        if (pendingPhotoFile) runPhotoOcr();
-      });
-      $("scanPhotoBtn").addEventListener("click", runPhotoOcr);
-
-      $("insertOcrBtn").addEventListener("click", () => {
-        const fallback = $("ocrFallbackText").value.trim();
-        const assembled = ocrTokens.length
-          ? ocrTokens.reduce((acc, t) => (t.text === "\n" ? acc + "\n" : acc + (acc && !acc.endsWith("\n") ? " " : "") + t.text), "")
-          : fallback;
-        if (!assembled) { showStatus("Scan a photo or paste lyrics first"); return; }
-        state.chartText = (state.chartText ? state.chartText + "\n\n" : "") + assembled;
-        chartSourceEl.value = state.chartText;
-        renderChartPreview();
-        saveToLocal(true);
-        showStatus("Added to chart");
-      });
-
-      $("printBtn").addEventListener("click", openPrintModal);
+      // Event bindings
+      playBtnEl.addEventListener("click", () => (playTimer ? stopPlayback() : startPlayback()));
+      $("stopBtn").addEventListener("click", () => { stopPlayback(); if (isRecording) stopAndDraftRecording(); });
+      $("rewindBtn").addEventListener("click", () => setPlayhead(0, false));
+      $("copyBeatsBtn").addEventListener("click", copySelectedBeats);
+      $("pasteBeatsBtn").addEventListener("click", pasteBeatsAtPlayhead);
+      $("clearBeatsBtn").addEventListener("click", clearSelectedBeats);
+      recordBtnEl.addEventListener("click", () => (isRecording ? stopAndDraftRecording() : startRecording()));
+      $("printBtn").addEventListener("click", () => { renderPrintTemplate(); $("printModal").classList.add("open"); });
       $("printTemplateSelect").addEventListener("change", renderPrintTemplate);
-      $("doPrintBtn").addEventListener("click", triggerPrint);
+      $("doPrintBtn").addEventListener("click", () => { renderPrintTemplate(); try { window.print(); } catch (_) { downloadPrintableHtml(); } });
       $("downloadSheetBtn").addEventListener("click", downloadPrintableHtml);
       $("closePrintModalBtn").addEventListener("click", () => $("printModal").classList.remove("open"));
       $("printModal").addEventListener("click", (e) => { if (e.target === $("printModal")) $("printModal").classList.remove("open"); });
-
-      $("confidenceThreshold").addEventListener("change", renderOcrReview);
-      recordBtnEl.addEventListener("click", () => (isRecording ? stopAndDraftRecording() : startRecording()));
-      playBtnEl.addEventListener("click", () => (playTimer ? stopPlayback() : startPlayback()));
-      $("stopBtn").addEventListener("click", () => { stopPlayback(); if (isRecording) stopAndDraftRecording(); });
-      $("applyCustomTuningBtn").addEventListener("click", () => { stopPlayback(); state.customNotes = customNotesInputEl.value.split(",").map((s) => s.trim()).filter(Boolean); state.customIsBass = customInstrumentTypeEl.value === "bass"; ensureGridShape(); renderGrid(); renderChartPreview(); saveToLocal(true); showStatus("Tuning updated"); });
-      $("addMeasureBtn").addEventListener("click", () => { state.cols += BEATS_PER_MEASURE; ensureGridShape(); renderGrid(); saveToLocal(true); showStatus("Added bar"); });
-      $("removeMeasureBtn").addEventListener("click", () => { if (state.cols <= BEATS_PER_MEASURE) return; state.cols -= BEATS_PER_MEASURE; ensureGridShape(); renderGrid(); saveToLocal(true); showStatus("Removed bar"); });
-      $("copyMeasureBtn").addEventListener("click", () => { const m = parseInt(measureSelectEl.value, 10) || 0, s = m * BEATS_PER_MEASURE; clipboardMeasure = { chords: state.chords.slice(s, s + BEATS_PER_MEASURE), lyrics: state.lyrics.slice(s, s + BEATS_PER_MEASURE), grid: state.grid.map((r) => r.slice(s, s + BEATS_PER_MEASURE)) }; showStatus(`Copied bar ${m + 1}`); });
-      $("pasteMeasureBtn").addEventListener("click", () => { if (!clipboardMeasure) { showStatus("Copy a bar first"); return; } const m = parseInt(measureSelectEl.value, 10) || 0, s = m * BEATS_PER_MEASURE; for (let i = 0; i < BEATS_PER_MEASURE; i++) { state.chords[s + i] = clipboardMeasure.chords[i] || ""; state.lyrics[s + i] = clipboardMeasure.lyrics[i] || ""; for (let r = 0; r < state.grid.length; r++) state.grid[r][s + i] = (clipboardMeasure.grid[r] && clipboardMeasure.grid[r][i]) || ""; } renderGrid(); saveToLocal(true); showStatus(`Pasted into bar ${m + 1}`); });
+      $("applyCustomTuningBtn").addEventListener("click", () => { stopPlayback(); state.customNotes = customNotesInputEl.value.split(",").map((s) => s.trim()).filter(Boolean); state.customIsBass = customInstrumentTypeEl.value === "bass"; ensureGridShape(); renderGrid(); saveToLocal(true); showStatus("Tuning updated"); });
+      $("addMeasureBtn").addEventListener("click", () => { state.cols += BEATS_PER_MEASURE; ensureGridShape(); renderGrid(); saveToLocal(true); showStatus("Added measure"); });
+      $("removeMeasureBtn").addEventListener("click", () => { if (state.cols <= BEATS_PER_MEASURE) return; state.cols -= BEATS_PER_MEASURE; ensureGridShape(); renderGrid(); saveToLocal(true); showStatus("Removed measure"); });
       layoutToggleBtnEl.addEventListener("click", () => { state.layout = state.layout === "horizontal" ? "vertical" : "horizontal"; renderGrid(); saveToLocal(true); });
-      $("saveJsonBtn").addEventListener("click", () => { syncMetaFromInputs(); downloadFile(JSON.stringify(state, null, 2), `${safeSlug()}.json`, "application/json"); showStatus("Saved JSON"); });
+      $("saveJsonBtn").addEventListener("click", () => { syncMetaFromInputs(); downloadFile(JSON.stringify(state, null, 2), `${safeSlug()}.json`, "application/json;charset=utf-8"); showStatus("Saved JSON"); });
       $("openJsonBtn").addEventListener("click", () => $("fileInput").click());
       $("fileInput").addEventListener("change", (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => detectAndLoadText(String(r.result || ""), f.name.toLowerCase()); r.readAsText(f); e.target.value = ""; });
       $("importChoBtn").addEventListener("click", () => $("choInput").click());
-      $("choInput").addEventListener("change", (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { importChordProText(String(r.result || "")); syncInputsFromState(); renderChartPreview(); saveToLocal(true); showStatus("Imported chords"); }; r.readAsText(f); e.target.value = ""; });
+      $("choInput").addEventListener("change", (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { importChordProText(String(r.result || "")); showStatus("Imported chords"); }; r.readAsText(f); e.target.value = ""; });
       $("exportChoBtn").addEventListener("click", exportChordPro);
       $("importTxtBtn").addEventListener("click", () => $("txtInput").click());
       $("txtInput").addEventListener("change", (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { importASCII(String(r.result || "")); showStatus("Imported TXT"); }; r.readAsText(f); e.target.value = ""; });
       $("exportTxtBtn").addEventListener("click", exportASCII);
       $("loadUrlBtn").addEventListener("click", loadFromUrl);
       $("urlInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadFromUrl(); } });
-      $("clearBtn").addEventListener("click", () => { stopPlayback(); if (isRecording) stopAndDraftRecording(); setMicAlert(""); state.chords = Array(state.cols).fill(""); state.lyrics = Array(state.cols).fill(""); state.grid = Array.from({ length: getTuning().labels.length }, () => Array(state.cols).fill("")); state.comments = ""; state.lyricsNotes = ""; state.chartText = ""; ocrTokens = []; pendingPhotoFile = null; $("ocrFileLabel").textContent = "Auto-scan needs internet access to load OCR; if blocked, paste lyrics below."; $("ocrFallbackText").value = ""; syncInputsFromState(); renderGrid(); renderChartPreview(); renderOcrReview(); saveToLocal(true); showStatus("Cleared"); checkMicEnvironmentOnLoad(); });
-      tuningSelectEl.addEventListener("change", () => { stopPlayback(); state.tuning = tuningSelectEl.value; customTuningBarEl.classList.toggle("visible", state.tuning === "custom"); ensureGridShape(); renderGrid(); renderChartPreview(); saveToLocal(true); });
-      bpmInputEl.addEventListener("change", () => { syncMetaFromInputs(); bpmInputEl.value = state.bpm; if (playTimer) { stopPlayback(); startPlayback(); } renderChartPreview(); saveToLocal(true); });
-      [songTitleEl, songArtistEl, keySelectEl, capoSelectEl, tempoMarkingEl, commentsInputEl, lyricsNotesInputEl].forEach((el) => el.addEventListener("input", () => { renderChartPreview(); saveToLocal(true); }));
-      [keySelectEl, capoSelectEl].forEach((el) => el.addEventListener("change", () => { renderChartPreview(); saveToLocal(true); }));
+      $("clearBtn").addEventListener("click", () => { stopPlayback(); if (isRecording) stopAndDraftRecording(); state.chords = Array(state.cols).fill(""); state.lyrics = Array(state.cols).fill(""); state.grid = Array.from({ length: getTuning().labels.length }, () => Array(state.cols).fill("")); state.comments = ""; state.lyricsNotes = ""; state.chartText = ""; playheadCol = 0; selStart = 0; selEnd = 0; syncInputsFromState(); renderGrid(); renderChartPreview(); saveToLocal(true); showStatus("Cleared"); });
+      tuningSelectEl.addEventListener("change", () => { stopPlayback(); state.tuning = tuningSelectEl.value; customTuningBarEl.classList.toggle("visible", state.tuning === "custom"); ensureGridShape(); renderGrid(); saveToLocal(true); });
+      bpmInputEl.addEventListener("change", () => { syncMetaFromInputs(); bpmInputEl.value = state.bpm; if (playTimer) { stopPlayback(); startPlayback(); } saveToLocal(true); });
+      [songTitleEl, songArtistEl, keySelectEl, capoSelectEl, tempoMarkingEl, commentsInputEl, lyricsNotesInputEl].forEach((el) => el.addEventListener("input", () => saveToLocal(true)));
+      [keySelectEl, capoSelectEl].forEach((el) => el.addEventListener("change", () => saveToLocal(true)));
       chartSourceEl.addEventListener("input", () => { state.chartText = chartSourceEl.value; renderChartPreview(); saveToLocal(true); });
       $("insertChordBtn").addEventListener("click", () => { const chord = ($("quickChordInput").value || "G").trim(), s = chartSourceEl.selectionStart ?? chartSourceEl.value.length, e = chartSourceEl.selectionEnd ?? s, ins = `[${chord}]`; chartSourceEl.value = chartSourceEl.value.slice(0, s) + ins + chartSourceEl.value.slice(e); state.chartText = chartSourceEl.value; chartSourceEl.focus(); chartSourceEl.setSelectionRange(s + ins.length, s + ins.length); renderChartPreview(); saveToLocal(true); });
       $("transposeDownBtn").addEventListener("click", () => transposeChart(-1));
       $("transposeUpBtn").addEventListener("click", () => transposeChart(1));
       $("copyChartTxtBtn").addEventListener("click", () => { const t = buildAlignedChartText(); if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(() => showStatus("Chart copied")).catch(() => showStatus("Copy blocked")); });
-      document.addEventListener("keydown", (e) => { if (e.code === "Space" && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) { e.preventDefault(); playTimer ? stopPlayback() : startPlayback(); } });
+
+      // Global shortcuts: Space (play/pause) and Ctrl/Cmd+C / Ctrl/Cmd+V for beats when not typing in a text box
+      document.addEventListener("keydown", (e) => {
+        const inField = ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName);
+        if (e.code === "Space" && !inField) {
+          e.preventDefault();
+          playTimer ? stopPlayback() : startPlayback();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && !inField) {
+          e.preventDefault();
+          copySelectedBeats();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && !inField) {
+          e.preventDefault();
+          pasteBeatsAtPlayhead();
+        }
+      });
 
       loadFromLocal();
-      syncInputsFromState(); renderGrid(); renderChartPreview(); renderOcrReview();
-      checkMicEnvironmentOnLoad();
+      syncInputsFromState();
+      renderGrid();
+      renderChartPreview();
       refreshMicList();
     })();
   </script>
