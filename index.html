@@ -438,8 +438,7 @@
       padding: 24px;
       border-radius: 6px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.85rem;
-      white-space: pre-wrap;
+      font-size: 0.82rem;
     }
 
     .print-sheet h2 {
@@ -455,7 +454,42 @@
       border-bottom: 2px solid #111;
     }
 
-    @media (max-width: 900px) { .chart-grid, .notes-panel { grid-template-columns: 1fr; } }
+    .print-bars {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 10px 18px;
+      margin-bottom: 14px;
+    }
+
+    .print-bar {
+      flex: 0 0 auto;
+      border-right: 2px solid #111;
+      padding-right: 10px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .print-bar-label {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #4b5563;
+      margin-bottom: 2px;
+    }
+
+    .print-bar pre,
+    .print-section-text {
+      margin: 0;
+      white-space: pre;
+      line-height: 1.35;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .print-section-text {
+      white-space: pre-wrap;
+      margin-top: 12px;
+    }
 
     @media print {
       body > *:not(#printModal) { display: none !important; }
@@ -463,7 +497,8 @@
       .modal-header { display: none !important; }
       .modal-card { border: none; max-height: none; width: 100%; }
       .modal-body { background: #fff; padding: 0; overflow: visible; }
-      .print-sheet { padding: 0; }
+      .print-sheet { padding: 0; font-size: 0.78rem; }
+      .print-bars { gap: 8px 14px; }
     }
   </style>
 </head>
@@ -1129,38 +1164,77 @@
         return out.trimEnd();
       }
 
+      function buildPrintableBarsHtml(includeChords, includeLyrics) {
+        const tuning = getTuning(), cellWidth = 4, barCount = Math.ceil(state.cols / BEATS_PER_MEASURE);
+        const bars = [];
+        for (let b = 0; b < barCount; b++) {
+          const start = b * BEATS_PER_MEASURE, end = Math.min(start + BEATS_PER_MEASURE, state.cols);
+          const rows = [];
+          if (includeChords && state.chords.slice(start, end).some(Boolean)) {
+            let line = "  ";
+            for (let c = start; c < end; c++) line += (state.chords[c] || "").slice(0, cellWidth).padEnd(cellWidth, " ");
+            rows.push(line);
+          }
+          for (let s = 0; s < tuning.labels.length; s++) {
+            let line = `${tuning.labels[s]}|`;
+            for (let c = start; c < end; c++) {
+              const val = state.grid[s][c] || "";
+              line += val === "" ? "----" : val.padEnd(cellWidth, "-");
+            }
+            rows.push(line + "|");
+          }
+          if (includeLyrics && state.lyrics.slice(start, end).some(Boolean)) {
+            let line = "  ";
+            for (let c = start; c < end; c++) line += (state.lyrics[c] || "").slice(0, cellWidth).padEnd(cellWidth, " ");
+            rows.push(line);
+          }
+          bars.push(
+            `<div class="print-bar">` +
+            `<div class="print-bar-label">Bar ${b + 1}</div>` +
+            `<pre>${escapeHtml(rows.join("\n"))}</pre>` +
+            `</div>`
+          );
+        }
+        return `<div class="print-bars">${bars.join("")}</div>`;
+      }
+
       function getPrintData() {
         syncMetaFromInputs();
         const template = $("printTemplateSelect").value;
         const tuning = getTuning();
         const meta = [tuning.name, state.keySig ? `Key ${state.keySig}` : "", state.capo !== "0" ? `Capo ${state.capo}` : "", state.tempoMarking ? `${state.tempoMarking} (${state.bpm} BPM)` : `${state.bpm} BPM`].filter(Boolean);
-        let body = "";
+        let barsHtml = "", extraSections = [];
         if (template === "full") {
-          body = buildAsciiTabBody(true, true);
+          barsHtml = buildPrintableBarsHtml(true, true);
           const aligned = buildAlignedChartText();
-          if (aligned) body += `\n\nChord Chart:\n${aligned}`;
-          if (state.comments) body += `\n\nSong Notes:\n${state.comments}`;
-          if (state.lyricsNotes) body += `\n\nCue Sheet:\n${state.lyricsNotes}`;
+          if (aligned) extraSections.push(`Chord Chart:\n${aligned}`);
+          if (state.comments) extraSections.push(`Song Notes:\n${state.comments}`);
+          if (state.lyricsNotes) extraSections.push(`Cue Sheet:\n${state.lyricsNotes}`);
         } else if (template === "lead") {
-          body = buildAlignedChartText() || "(No chord chart lyrics yet)";
-          if (state.lyricsNotes) body += `\n\nCue Sheet:\n${state.lyricsNotes}`;
+          extraSections.push(buildAlignedChartText() || "(No chord chart lyrics yet)");
+          if (state.lyricsNotes) extraSections.push(`Cue Sheet:\n${state.lyricsNotes}`);
         } else {
-          body = buildAsciiTabBody(false, false);
+          barsHtml = buildPrintableBarsHtml(false, false);
         }
-        return { title: state.title || "Untitled", artist: state.artist || "", metaText: meta.join(" · "), body };
+        return { title: state.title || "Untitled", artist: state.artist || "", metaText: meta.join(" · "), barsHtml, extraText: extraSections.join("\n\n") };
       }
 
       function renderPrintTemplate() {
         const d = getPrintData();
-        $("printSheet").innerHTML = `<h2>${escapeHtml(d.title)}</h2><div class="sheet-meta">${escapeHtml(d.artist)}${d.artist ? " — " : ""}${escapeHtml(d.metaText)}</div><div>${escapeHtml(d.body)}</div>`;
+        $("printSheet").innerHTML =
+          `<h2>${escapeHtml(d.title)}</h2>` +
+          `<div class="sheet-meta">${escapeHtml(d.artist)}${d.artist ? " — " : ""}${escapeHtml(d.metaText)}</div>` +
+          d.barsHtml +
+          (d.extraText ? `<div class="print-section-text">${escapeHtml(d.extraText)}</div>` : "");
       }
 
       function downloadPrintableHtml() {
         const d = getPrintData();
-        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${escapeHtml(d.title)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:32px;color:#111;max-width:900px;margin:0 auto;}h1{margin:0 0 6px;}.meta{color:#4b5563;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:18px;}pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap;line-height:1.45;}</style></head><body><h1>${escapeHtml(d.title)}</h1><div class="meta">${escapeHtml(d.artist)}${d.artist ? " — " : ""}${escapeHtml(d.metaText)}</div><pre>${escapeHtml(d.body)}</pre></body></html>`;
+        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${escapeHtml(d.title)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:28px;color:#111;max-width:1080px;margin:0 auto;}h1{margin:0 0 6px;}.meta{color:#4b5563;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:16px;}.print-bars{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 18px;margin-bottom:16px;}.print-bar{flex:0 0 auto;border-right:2px solid #111;padding-right:10px;break-inside:avoid;}.print-bar-label{font-size:11px;font-weight:700;color:#4b5563;margin-bottom:2px;}pre{margin:0;white-space:pre;line-height:1.35;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;}.extra{white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;margin-top:14px;}</style></head><body><h1>${escapeHtml(d.title)}</h1><div class="meta">${escapeHtml(d.artist)}${d.artist ? " — " : ""}${escapeHtml(d.metaText)}</div>${d.barsHtml}${d.extraText ? `<div class="extra">${escapeHtml(d.extraText)}</div>` : ""}</body></html>`;
         downloadFile(html, `${safeSlug()}-sheet.html`, "text/html");
         showStatus("Downloaded sheet (.html)");
       }
+
 
       function exportChordPro() {
         syncMetaFromInputs(); const lines = [];
